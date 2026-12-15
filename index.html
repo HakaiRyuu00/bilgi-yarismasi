@@ -40,7 +40,9 @@ body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(
   min-height:100vh;-webkit-tap-highlight-color:transparent}
 button{font:inherit;cursor:pointer;border:0;border-radius:12px}
 input,textarea{font:inherit;color:var(--txt);background:#0006;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
-input:focus,textarea:focus{outline:2px solid var(--acc2);outline-offset:1px}
+select{font:inherit;color:var(--txt);background:#0006;border:1px solid var(--line);border-radius:10px;padding:10px 12px;min-width:220px}
+select option{background:#1d1430}
+input:focus,textarea:focus,select:focus{outline:2px solid var(--acc2);outline-offset:1px}
 .hidden{display:none!important}
 .wrap{max-width:1200px;margin:0 auto;padding:24px}
 .brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.5px}
@@ -154,6 +156,21 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
       <button class="btn sec" id="btnForget">Kapat</button><button class="btn gold" id="btnResume">Odaya dön</button></div>
   </div>
   <div class="card" style="margin-top:18px">
+    <div class="row">
+      <b>Yarışma:</b>
+      <select id="setSel" title="Kayıtlı yarışmalar"></select>
+      <input id="setName" style="max-width:300px" placeholder="Yarışma adı" title="Yarışmanın adı">
+      <div class="sp"></div>
+      <button class="btn sec" id="btnSetNew">+ Yeni yarışma</button>
+      <button class="btn sec" id="btnSetCopy">Kopyala</button>
+      <button class="btn sec" id="btnSetExp">Dışa aktar</button>
+      <button class="btn sec" id="btnSetImp">İçe aktar</button>
+      <button class="btn sec" id="btnSetDel">Sil</button>
+      <input type="file" id="setFile" accept=".json,application/json" hidden>
+    </div>
+    <p class="mut" style="margin-top:8px">Her yarışmanın soruları ayrı saklanır. Başka bir bilgisayarda kullanmak için "Dışa aktar" ile dosya olarak kaydedip orada "İçe aktar" ile açabilirsin.</p>
+  </div>
+  <div class="card" style="margin-top:14px">
     <div class="row">
       <h2 style="margin:0">Sorular <span class="mut" id="qCount"></span></h2>
       <div class="sp"></div>
@@ -305,31 +322,82 @@ const Host = {
   qs: [], code: null, room: null, state: null, players: {}, answers: {}, timer: null, revealing: false,
 
   init(){
-    try{ this.qs = JSON.parse(localStorage.getItem("qz_questions")) || null; }catch(e){ this.qs = null; }
-    if(!Array.isArray(this.qs) || !this.qs.length) this.qs = JSON.parse(JSON.stringify(ORNEK));
+    this.loadSets();
     $("ruleInfo").textContent = `${SURE} sn · ${MAKS_PUAN} puan · her saniye −${SANIYE_KAYBI} · son saniye ${MIN_PUAN} puan`;
     $("btnAddQ").onclick = ()=>{ this.qs.push({t:"",o:["","","",""],c:0}); this.save(); this.renderEditor(); window.scrollTo(0,document.body.scrollHeight); };
     $("btnCreate").onclick = ()=> this.createRoom();
     $("btnBulk").onclick = ()=> $("bulkBox").classList.remove("hidden");
     $("btnBulkCancel").onclick = ()=> $("bulkBox").classList.add("hidden");
     $("btnBulkOk").onclick = ()=> this.bulkImport();
+    $("setSel").onchange = ()=> this.selectSet($("setSel").value);
+    $("setName").oninput = ()=> { this.set.name = $("setName").value; this.save(); const o=$("setSel").selectedOptions[0]; if(o) o.textContent = this.set.name || "(adsız)"; };
+    $("btnSetNew").onclick = ()=> { const n = this.sets.length+1; this.addSet("Yeni yarışma "+n, Array.from({length:15},()=>({t:"",o:["","","",""],c:0}))); setTimeout(()=>{ $("setName").focus(); $("setName").select(); },0); };
+    $("btnSetCopy").onclick = ()=> this.addSet(this.set.name+" (kopya)", JSON.parse(JSON.stringify(this.qs)));
+    $("btnSetDel").onclick = ()=> {
+      if(!confirm(`"${this.set.name}" yarışması ve ${this.qs.length} sorusu silinsin mi?`)) return;
+      this.sets = this.sets.filter(s=>s!==this.set);
+      if(!this.sets.length) this.sets.push({id:"s"+Date.now(), name:"Yeni yarışma", qs:[{t:"",o:["","","",""],c:0}]});
+      this.selectSet(this.sets[0].id);
+    };
+    $("btnSetExp").onclick = ()=> {
+      const blob = new Blob([JSON.stringify({name:this.set.name, qs:this.qs}, null, 2)], {type:"application/json"});
+      const a = document.createElement("a"); a.href = URL.createObjectURL(blob);
+      a.download = (this.set.name||"yarisma").replace(/[^\p{L}\p{N} _-]/gu,"").trim().replace(/\s+/g,"-") + ".json";
+      document.body.append(a); a.click(); a.remove(); setTimeout(()=>URL.revokeObjectURL(a.href), 2000);
+    };
+    $("btnSetImp").onclick = ()=> $("setFile").click();
+    $("setFile").onchange = async ()=> {
+      const f = $("setFile").files[0]; $("setFile").value = ""; if(!f) return;
+      try{
+        const d = JSON.parse(await f.text());
+        const qs = (Array.isArray(d) ? d : d.qs).map(q=>({t:String(q.t||""), o:[0,1,2,3].map(j=>String((q.o||[])[j]||"")), c:[0,1,2,3].includes(q.c)?q.c:0}));
+        if(!qs.length) throw 0;
+        this.addSet(d.name || f.name.replace(/\.json$/i,""), qs);
+        $("edErr").textContent = "";
+      }catch(e){ $("edErr").textContent = "Bu dosya okunamadı. Dışa aktar ile kaydedilmiş bir .json dosyası seçmelisin."; }
+    };
     $("btnStart").onclick = ()=> this.next();
     $("btnNext").onclick = ()=> this.next();
     $("btnEndQ").onclick = ()=> this.reveal();
-    $("btnBackEd").onclick = ()=> { show("vEditor"); this.renderEditor(); this.showResume(); };
-    $("btnNew").onclick = ()=> { localStorage.removeItem("qz_host_room"); this.detach(); show("vEditor"); this.renderEditor(); this.showResume(); };
+    $("btnBackEd").onclick = ()=> { this.qs = this.set.qs; show("vEditor"); this.renderEditor(); this.showResume(); };
+    $("btnNew").onclick = ()=> { localStorage.removeItem("qz_host_room"); this.detach(); this.qs = this.set.qs; show("vEditor"); this.renderEditor(); this.showResume(); };
     $("btnFull").onclick = ()=> document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
     $("btnForget").onclick = ()=> { localStorage.removeItem("qz_host_room"); this.showResume(); };
     $("btnResume").onclick = ()=> this.openRoom(localStorage.getItem("qz_host_room"));
     show("vEditor"); this.renderEditor(); this.showResume();
   },
-  save(){ localStorage.setItem("qz_questions", JSON.stringify(this.qs)); $("qCount").textContent = `(${this.qs.length})`; },
+  loadSets(){
+    try{ this.sets = JSON.parse(localStorage.getItem("qz_sets")); }catch(e){ this.sets = null; }
+    if(!Array.isArray(this.sets) || !this.sets.length){
+      let old = null; try{ old = JSON.parse(localStorage.getItem("qz_questions")); }catch(e){}
+      this.sets = [{ id:"s"+Date.now(), name:"Örnek yarışma (İşletme)", qs: (Array.isArray(old)&&old.length) ? old : JSON.parse(JSON.stringify(ORNEK)) }];
+    }
+    const act = localStorage.getItem("qz_active");
+    this.set = this.sets.find(s=>s.id===act) || this.sets[0];
+    this.qs = this.set.qs;
+  },
+  addSet(name, qs){ const s = {id:"s"+Date.now()+Math.floor(Math.random()*1000), name, qs}; this.sets.push(s); this.selectSet(s.id); },
+  selectSet(id){
+    this.set = this.sets.find(s=>s.id===id) || this.sets[0]; this.qs = this.set.qs;
+    $("edErr").textContent = ""; this.renderEditor(); window.scrollTo(0,0);
+  },
+  renderSets(){
+    const sel = $("setSel"); sel.replaceChildren();
+    this.sets.forEach(s=>{ const o = el("option",null,s.name||"(adsız)"); o.value = s.id; o.selected = s===this.set; sel.append(o); });
+    if(document.activeElement !== $("setName")) $("setName").value = this.set.name;
+    $("btnSetDel").disabled = false;
+  },
+  save(){
+    localStorage.setItem("qz_sets", JSON.stringify(this.sets));
+    localStorage.setItem("qz_active", this.set.id);
+    $("qCount").textContent = `(${this.qs.length})`;
+  },
   showResume(){
     const c = localStorage.getItem("qz_host_room");
     $("resumeBox").classList.toggle("hidden", !c); $("resumeCode").textContent = c||"";
   },
   renderEditor(){
-    this.save();
+    this.save(); this.renderSets();
     const list = $("qList"); list.replaceChildren();
     this.qs.forEach((q,i)=>{
       const card = el("div","card qcard");
@@ -359,7 +427,7 @@ const Host = {
     });
     if(bad.length){ $("edErr").textContent = "Şu satırlar okunamadı: "+bad.join(", "); return; }
     if(!out.length) return;
-    this.qs = out; $("edErr").textContent=""; $("bulkBox").classList.add("hidden"); $("bulkTxt").value=""; this.renderEditor();
+    this.qs.splice(0, this.qs.length, ...out); $("edErr").textContent=""; $("bulkBox").classList.add("hidden"); $("bulkTxt").value=""; this.renderEditor();
   },
   validate(){
     const bad = this.qs.map((q,i)=> (!q.t.trim() || q.o.some(o=>!o.trim())) ? i+1 : 0).filter(Boolean);
@@ -373,6 +441,7 @@ const Host = {
     do{ code = String(Math.floor(1000+Math.random()*9000)); tries++; }
     while((await db.ref("rooms/"+code+"/state").get()).exists() && tries<20);
     localStorage.setItem("qz_room_q_"+code, JSON.stringify(this.qs));
+    localStorage.setItem("qz_room_n_"+code, this.set.name||"");
     await db.ref("rooms/"+code).set({ state:{phase:"lobby", q:-1, total:this.qs.length, createdAt:TS()} });
     localStorage.setItem("qz_host_room", code);
     this.openRoom(code);
@@ -386,7 +455,8 @@ const Host = {
     this.code = code; this.room = db.ref("rooms/"+code);
     const url = location.origin + location.pathname + "?oda=" + code;
     $("lbCode").textContent = code; $("gCode").textContent = code; $("lbUrl").textContent = url;
-    $("lbQ").textContent = this.qs.length + " soru · " + SURE + " sn";
+    const nm = localStorage.getItem("qz_room_n_"+code) || "";
+    $("lbQ").textContent = (nm ? nm+" · " : "") + this.qs.length + " soru · " + SURE + " sn";
     $("qrbox").replaceChildren();
     new QRCode($("qrbox"), {text:url, width:360, height:360, correctLevel:QRCode.CorrectLevel.M});
     this.room.child("players").on("value", s => { this.players = s.val()||{}; this.renderPlayers(); });
