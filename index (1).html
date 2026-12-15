@@ -1,0 +1,626 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Bilgi Yarışması</title>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/10.12.2/firebase-database-compat.js"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+<script>
+/* =====================================================================
+   1) FIREBASE AYARI — Firebase konsolundaki "SDK setup and configuration"
+      bölümünden kendi projenin bilgilerini buraya yapıştır.
+   ===================================================================== */
+const firebaseConfig = {
+  apiKey: "AIzaSyCesehTQ9urIX8YMTvl2_De43XWToTsLsc",
+  authDomain: "air-film.firebaseapp.com",
+  databaseURL: "https://air-film-default-rtdb.europe-west1.firebasedatabase.app",
+  projectId: "air-film",
+  storageBucket: "air-film.firebasestorage.app",
+  messagingSenderId: "31737284489",
+  appId: "1:31737284489:web:8d85652ec4b13e0c680358"
+};
+
+/* 2) YARIŞMA KURALLARI */
+const SURE = 15;        // her soru için cevap süresi (saniye)
+const MAKS_PUAN = 50;   // anında doğru cevap
+const SANIYE_KAYBI = 3; // geçen her saniye için düşen puan  -> 15. saniyede 50 - 45 = 5 puan
+</script>
+<style>
+:root{
+  --bg1:#12131f;--bg2:#1d1430;--card:#ffffff10;--line:#ffffff22;--txt:#f5f5fa;--mut:#a9a9c2;
+  --acc:#e23636;--acc2:#f0b429;--ok:#2fbf71;--bad:#e5484d;
+  --o0:#e5484d;--o1:#3b82f6;--o2:#e2a400;--o3:#22a55b;
+}
+*{box-sizing:border-box;margin:0;padding:0}
+html,body{min-height:100%}
+body{font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;color:var(--txt);
+  background:radial-gradient(1200px 700px at 10% -10%,#3a1430 0%,transparent 60%),linear-gradient(160deg,var(--bg1),var(--bg2));
+  min-height:100vh;-webkit-tap-highlight-color:transparent}
+button{font:inherit;cursor:pointer;border:0;border-radius:12px}
+input,textarea{font:inherit;color:var(--txt);background:#0006;border:1px solid var(--line);border-radius:10px;padding:10px 12px;width:100%}
+input:focus,textarea:focus{outline:2px solid var(--acc2);outline-offset:1px}
+.hidden{display:none!important}
+.wrap{max-width:1200px;margin:0 auto;padding:24px}
+.brand{display:flex;align-items:center;gap:12px;font-weight:800;letter-spacing:.5px}
+.logo{background:var(--acc);color:#fff;padding:6px 12px;border-radius:6px;font-size:20px;font-weight:900}
+.btn{background:var(--acc);color:#fff;padding:12px 22px;font-weight:700;font-size:17px;transition:transform .08s,filter .15s}
+.btn:hover{filter:brightness(1.1)}.btn:active{transform:scale(.97)}
+.btn:disabled{opacity:.4;cursor:not-allowed}
+.btn.sec{background:#ffffff1a}.btn.gold{background:var(--acc2);color:#1a1200}
+.btn.big{font-size:24px;padding:18px 40px;border-radius:16px}
+.row{display:flex;gap:12px;align-items:center;flex-wrap:wrap}
+.sp{flex:1}
+.card{background:var(--card);border:1px solid var(--line);border-radius:18px;padding:20px}
+.mut{color:var(--mut)}
+h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
+.pill{display:inline-block;background:#ffffff1a;border-radius:99px;padding:4px 12px;font-size:14px}
+
+/* editor */
+.qcard{margin-top:14px}
+.qhead{display:flex;align-items:center;gap:10px;margin-bottom:10px}
+.qnum{background:var(--acc);border-radius:8px;padding:4px 10px;font-weight:800}
+.opts{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:8px}
+.opt{display:flex;align-items:center;gap:8px}
+.opt input[type=radio]{width:22px;height:22px;accent-color:var(--ok);flex:none}
+.opt .tag{width:28px;height:28px;border-radius:7px;display:grid;place-items:center;font-weight:800;flex:none}
+.x{background:transparent;color:var(--mut);font-size:20px;padding:4px 8px}
+.x:hover{color:var(--bad)}
+.err{color:#ff9b9b;margin-top:8px}
+
+/* lobby */
+.lobby{display:grid;grid-template-columns:420px 1fr;gap:24px;margin-top:20px}
+#qrbox{background:#fff;padding:18px;border-radius:18px;display:grid;place-items:center}
+#qrbox img,#qrbox canvas{width:100%!important;height:auto!important;max-width:360px}
+.code{font-size:56px;font-weight:900;letter-spacing:10px;text-align:center;color:var(--acc2)}
+.url{word-break:break-all;text-align:center;font-size:14px}
+.chips{display:flex;flex-wrap:wrap;gap:10px;margin-top:12px}
+.chip{background:#ffffff14;border:1px solid var(--line);border-radius:99px;padding:8px 16px;font-weight:700;animation:pop .3s ease}
+@keyframes pop{from{transform:scale(.6);opacity:0}to{transform:none;opacity:1}}
+
+/* question (host) */
+.qtop{display:flex;align-items:center;gap:16px}
+.qtext{font-size:42px;font-weight:800;text-align:center;margin:28px 0;line-height:1.2}
+.timer{width:96px;height:96px;border-radius:50%;display:grid;place-items:center;font-size:40px;font-weight:900;
+  background:conic-gradient(var(--acc2) calc(var(--p)*1%),#ffffff1a 0)}
+.timer span{background:var(--bg1);width:78px;height:78px;border-radius:50%;display:grid;place-items:center}
+.hopts{display:grid;grid-template-columns:1fr 1fr;gap:16px}
+.hopt{border-radius:16px;padding:22px 24px;font-size:28px;font-weight:700;display:flex;align-items:center;gap:16px;min-height:96px;position:relative;transition:opacity .3s}
+.hopt .shape{font-size:30px;width:40px;text-align:center}
+.hopt.dim{opacity:.28}
+.hopt.right{outline:5px solid #fff;outline-offset:-5px}
+.hopt .cnt{margin-left:auto;background:#0004;border-radius:10px;padding:4px 12px;font-size:22px}
+.o0{background:var(--o0)}.o1{background:var(--o1)}.o2{background:var(--o2)}.o3{background:var(--o3)}
+.answered{font-size:22px;font-weight:700}
+.winner{margin-top:24px;text-align:center;background:linear-gradient(90deg,#f0b42933,#e2363633);border:1px solid #f0b42966;border-radius:18px;padding:18px;font-size:30px;font-weight:800}
+.winner small{display:block;font-size:16px;color:var(--mut);font-weight:600;margin-bottom:4px}
+.board{margin-top:18px}
+.brow{display:flex;align-items:center;gap:14px;padding:10px 16px;border-radius:12px;background:#ffffff0d;margin-top:8px;font-size:20px;font-weight:700}
+.brow .rk{width:34px;color:var(--acc2);font-weight:900}
+.brow .pts{margin-left:auto}
+.brow .gain{color:var(--ok);font-size:15px;margin-left:10px}
+
+/* podium */
+.podium{display:flex;align-items:flex-end;justify-content:center;gap:18px;margin:30px 0}
+.pod{width:220px;text-align:center}
+.pod .nm{font-size:24px;font-weight:800;margin-bottom:8px}
+.pod .bar{border-radius:14px 14px 0 0;display:grid;place-items:center;font-size:48px;font-weight:900;color:#1a1200}
+.p1 .bar{height:220px;background:#f0b429}.p2 .bar{height:160px;background:#c9ced6}.p3 .bar{height:120px;background:#d08a4b}
+
+/* player (phone) */
+.ph{max-width:520px;margin:0 auto;padding:16px;min-height:100vh;display:flex;flex-direction:column}
+.ph .top{display:flex;align-items:center;gap:8px;font-size:14px}
+.me{font-weight:800}
+.center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}
+.hero{font-size:38px;font-weight:900;color:var(--acc2);line-height:1.1}
+.ptext{font-size:20px;font-weight:700;margin:12px 0;text-align:center}
+.pbar{height:8px;background:#ffffff1a;border-radius:9px;overflow:hidden}
+.pbar i{display:block;height:100%;background:var(--acc2);width:100%}
+.popts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
+.popt{border-radius:14px;padding:16px;font-size:18px;font-weight:700;color:#fff;text-align:left;display:flex;align-items:center;gap:12px;min-height:64px}
+.popt .shape{font-size:22px;width:28px;text-align:center;flex:none}
+.big-ic{font-size:72px}
+.score-big{font-size:48px;font-weight:900}
+.spinner{width:42px;height:42px;border-radius:50%;border:4px solid #ffffff22;border-top-color:var(--acc2);animation:spin 1s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+@media (max-width:900px){
+  .lobby{grid-template-columns:1fr}.qtext{font-size:28px}.hopt{font-size:20px;min-height:70px}
+  .opts{grid-template-columns:1fr}.code{font-size:44px}
+}
+</style>
+</head>
+<body>
+
+<!-- ============ KURULUM UYARISI ============ -->
+<section id="vSetup" class="wrap hidden">
+  <div class="brand"><span class="logo">QUIZ</span> Bilgi Yarışması</div>
+  <div class="card" style="margin-top:20px">
+    <h2>Firebase ayarı eksik</h2>
+    <p class="mut">Dosyanın başındaki <b>firebaseConfig</b> bölümüne kendi Firebase projenin bilgilerini yapıştırman gerekiyor. Ayrıntılı adımlar dosyayla birlikte gelen KURULUM.md içinde.</p>
+  </div>
+</section>
+
+<!-- ============ HOST: SORU HAZIRLAMA ============ -->
+<section id="vEditor" class="wrap hidden">
+  <div class="row">
+    <div class="brand"><span class="logo">QUIZ</span> Bilgi Yarışması · Yönetici</div>
+    <div class="sp"></div>
+    <span class="pill" id="ruleInfo"></span>
+  </div>
+  <div id="resumeBox" class="card hidden" style="margin-top:18px">
+    <div class="row"><div>Devam eden bir oda var: <b id="resumeCode"></b></div><div class="sp"></div>
+      <button class="btn sec" id="btnForget">Kapat</button><button class="btn gold" id="btnResume">Odaya dön</button></div>
+  </div>
+  <div class="card" style="margin-top:18px">
+    <div class="row">
+      <h2 style="margin:0">Sorular <span class="mut" id="qCount"></span></h2>
+      <div class="sp"></div>
+      <button class="btn sec" id="btnBulk">Toplu yapıştır</button>
+      <button class="btn sec" id="btnAddQ">+ Soru ekle</button>
+      <button class="btn" id="btnCreate">Yarışma odası oluştur →</button>
+    </div>
+    <p class="mut" style="margin-top:8px">Doğru şıkkı soldaki yuvarlak işaretle seçiyorsun. Değişiklikler bu bilgisayarda otomatik kaydedilir.</p>
+    <div id="edErr" class="err"></div>
+  </div>
+  <div id="bulkBox" class="card hidden" style="margin-top:14px">
+    <h2>Toplu yapıştır</h2>
+    <p class="mut">Her satıra bir soru: <code>Soru | A şıkkı | B şıkkı | C şıkkı | D şıkkı | Doğru harf</code> (Excel'den sekmeyle ayrılmış da olur). Mevcut soruların yerine geçer.</p>
+    <textarea id="bulkTxt" rows="8" style="margin-top:10px" placeholder="Bilançonun temel denklemi nedir? | Varlıklar = Kaynaklar | ... | ... | ... | A"></textarea>
+    <div class="row" style="margin-top:10px"><div class="sp"></div><button class="btn sec" id="btnBulkCancel">Vazgeç</button><button class="btn" id="btnBulkOk">Aktar</button></div>
+  </div>
+  <div id="qList"></div>
+</section>
+
+<!-- ============ HOST: LOBİ ============ -->
+<section id="vLobby" class="wrap hidden">
+  <div class="row">
+    <div class="brand"><span class="logo">QUIZ</span> Bilgi Yarışması</div><div class="sp"></div>
+    <button class="btn sec" id="btnFull">Tam ekran</button>
+    <button class="btn sec" id="btnBackEd">Soruları düzenle</button>
+  </div>
+  <div class="lobby">
+    <div class="card">
+      <div id="qrbox"></div>
+      <p class="mut" style="text-align:center;margin-top:14px">Telefonunla QR kodu okut</p>
+      <div class="code" id="lbCode"></div>
+      <div class="url mut" id="lbUrl"></div>
+    </div>
+    <div class="card" style="display:flex;flex-direction:column">
+      <div class="row"><h2 style="margin:0">Katılanlar: <span id="lbCount">0</span></h2><div class="sp"></div>
+        <span class="pill" id="lbQ"></span></div>
+      <div class="chips" id="lbPlayers"></div>
+      <div class="sp"></div>
+      <div class="row" style="margin-top:20px"><div class="sp"></div>
+        <button class="btn big gold" id="btnStart" disabled>Yarışmayı başlat ▶</button></div>
+    </div>
+  </div>
+</section>
+
+<!-- ============ HOST: SORU / SONUÇ ============ -->
+<section id="vGame" class="wrap hidden">
+  <div class="qtop">
+    <span class="pill" id="gNum"></span>
+    <span class="pill">Oda <b id="gCode"></b></span>
+    <div class="sp"></div>
+    <div class="answered" id="gAnswered"></div>
+    <div class="timer" id="gTimer" style="--p:100"><span id="gTime">15</span></div>
+  </div>
+  <div class="qtext" id="gText"></div>
+  <div class="hopts" id="gOpts"></div>
+  <div id="gReveal" class="hidden">
+    <div class="winner" id="gWinner"></div>
+    <div class="row" style="margin-top:20px;align-items:flex-start">
+      <div class="sp board" id="gBoard"></div>
+    </div>
+  </div>
+  <div class="row" style="margin-top:24px"><div class="sp"></div>
+    <button class="btn sec" id="btnEndQ">Süreyi bitir</button>
+    <button class="btn big gold hidden" id="btnNext">Sonraki soru ▶</button>
+  </div>
+</section>
+
+<!-- ============ HOST: FİNAL ============ -->
+<section id="vFinal" class="wrap hidden">
+  <div class="brand"><span class="logo">QUIZ</span> Sonuçlar</div>
+  <div class="podium" id="fPodium"></div>
+  <div class="card"><h2>Tam sıralama</h2><div id="fBoard"></div></div>
+  <div class="row" style="margin-top:20px"><div class="sp"></div><button class="btn" id="btnNew">Yeni yarışma</button></div>
+</section>
+
+<!-- ============ OYUNCU (TELEFON) ============ -->
+<section id="vPlayer" class="ph hidden">
+  <div class="top"><span class="logo" style="font-size:14px">QUIZ</span><span class="me" id="pName"></span><div class="sp"></div><span id="pScore" class="pill">0 puan</span></div>
+  <div id="pBody" class="center"><div class="spinner"></div><div class="mut">Bağlanıyor…</div></div>
+</section>
+
+<script>
+/* ================= ORTAK ================= */
+const MARVEL = ["Iron Man","Kaptan Amerika","Thor","Hulk","Black Widow","Hawkeye","Spider-Man","Doktor Strange","Black Panther","Kaptan Marvel","Ant-Man","Wasp","Vision","Scarlet Witch","Falcon","Winter Soldier","Loki","Thanos","Star-Lord","Gamora","Drax","Rocket","Groot","Nebula","Mantis","Wolverine","Storm","Cyclops","Jean Grey","Deadpool","Magneto","Profesör X","Gambit","Rogue","Beast","Nightcrawler","Daredevil","Punisher","Moon Knight","She-Hulk","Ms. Marvel","Shang-Chi","Okoye","Shuri","Nick Fury","Maria Hill","Valkyrie","Heimdall","Hela","Ultron","Venom","Green Goblin","Doktor Octopus","Silver Surfer","Ghost Rider","Blade","Nova","Quicksilver","Mister Fantastic","Görünmez Kadın","İnsan Meşale","Thing","Doktor Doom","Kang","Yelena Belova","Wong","America Chavez","Echo","War Machine","Sersi","Ikaris","Thena","Black Bolt","Medusa","Kraven","Mysterio","Electro","Sandman","Galactus","Red Skull","Iron Fist","Luke Cage","Jessica Jones","Elektra","Squirrel Girl","Kate Bishop","Agatha Harkness","Namor","Ironheart","Psylocke","Colossus","Jubilee","Cable","Silk","Spider-Gwen","Miles Morales","Adam Warlock","Yondu","Korg","Mobius"];
+const SHAPES = ["▲","◆","●","■"], LET = ["A","B","C","D"];
+const MIN_PUAN = Math.max(0, MAKS_PUAN - SANIYE_KAYBI*SURE);
+const $ = id => document.getElementById(id);
+const el = (tag, cls, txt) => { const e=document.createElement(tag); if(cls) e.className=cls; if(txt!=null) e.textContent=txt; return e; };
+const views = ["vSetup","vEditor","vLobby","vGame","vFinal","vPlayer"];
+const show = v => views.forEach(x => $(x).classList.toggle("hidden", x!==v));
+const arr = v => Array.isArray(v) ? v : Object.keys(v||{}).sort((a,b)=>a-b).map(k=>v[k]);
+const slug = s => s.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi,"_");
+const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
+const puanHesapla = sn => Math.max(MIN_PUAN, Math.round(MAKS_PUAN - SANIYE_KAYBI*Math.min(Math.max(sn,0),SURE)));
+
+let db, serverOffset = 0;
+const now = () => Date.now() + serverOffset;
+const TS = () => firebase.database.ServerValue.TIMESTAMP;
+
+function sortedPlayers(players){
+  return Object.entries(players||{}).map(([id,p])=>({id,...p,score:p.score||0}))
+    .sort((a,b)=> b.score-a.score || (a.joinedAt||0)-(b.joinedAt||0));
+}
+function boardRows(container, list, gains, limit){
+  container.replaceChildren();
+  list.slice(0, limit||list.length).forEach((p,i)=>{
+    const r = el("div","brow"); r.append(el("span","rk",(i+1)+"."), el("span",null,p.name));
+    const s = el("span","pts", p.score+" puan");
+    if(gains && gains[p.id] && gains[p.id].pts>0) s.append(el("span","gain","+"+gains[p.id].pts));
+    r.append(s); container.append(r);
+  });
+}
+
+/* ================= ÖRNEK SORULAR ================= */
+const ORNEK = [
+ {t:"İşletmenin temel amacı genellikle aşağıdakilerden hangisidir?",o:["Vergi toplamak","Kâr elde etmek","Para basmak","Kanun yapmak"],c:1},
+ {t:"SWOT analizinde \"O\" harfi neyi ifade eder?",o:["Güçlü yönler","Tehditler","Fırsatlar","Zayıf yönler"],c:2},
+ {t:"Aşağıdakilerden hangisi pazarlama karmasının (4P) unsurlarından biri DEĞİLDİR?",o:["Ürün","Personel","Fiyat","Dağıtım"],c:1},
+ {t:"Maslow'un ihtiyaçlar hiyerarşisinin en üst basamağı hangisidir?",o:["Güvenlik","Saygınlık","Ait olma","Kendini gerçekleştirme"],c:3},
+ {t:"Bilançonun temel denklemi hangisidir?",o:["Varlıklar = Yabancı Kaynaklar + Özkaynaklar","Gelir = Gider + Kâr","Varlıklar = Özkaynaklar − Borçlar","Satışlar = Maliyet + Stok"],c:0},
+ {t:"Yönetimin fonksiyonlarını (planlama, örgütleme, emir-komuta, koordinasyon, denetim) ilk tanımlayan düşünür kimdir?",o:["Max Weber","Elton Mayo","Henri Fayol","Peter Drucker"],c:2},
+ {t:"Bilimsel yönetim yaklaşımının kurucusu kabul edilen kişi kimdir?",o:["Frederick W. Taylor","Abraham Maslow","Douglas McGregor","Henry Mintzberg"],c:0},
+ {t:"Başabaş noktasında aşağıdakilerden hangisi gerçekleşir?",o:["Kâr en yüksek olur","Satışlar sıfırdır","Sabit maliyet sıfırdır","Toplam gelir toplam maliyete eşittir"],c:3},
+ {t:"Hawthorne araştırmaları hangi yönetim yaklaşımının doğuşuna yol açmıştır?",o:["Bilimsel yönetim","İnsan ilişkileri (neoklasik) yaklaşım","Bürokrasi yaklaşımı","Sistem yaklaşımı"],c:1},
+ {t:"Talep sabitken arz artarsa, fiyat genellikle ne olur?",o:["Artar","Değişmez","Düşer","Önce artar sonra sabitlenir"],c:2},
+ {t:"BCG matrisinde pazar payı yüksek, pazar büyüme hızı düşük ürünlere ne ad verilir?",o:["Yıldızlar","Soru işaretleri","Köpekler","Nakit inekleri"],c:3},
+ {t:"Aşağıdakilerden hangisi doğrudan (direkt) maliyete örnektir?",o:["Direkt ilk madde ve malzeme","Fabrika kirası","Genel yönetim giderleri","Bekçi ücreti"],c:0},
+ {t:"Aşağıdakilerden hangisi Porter'ın genel rekabet stratejilerinden biri DEĞİLDİR?",o:["Maliyet liderliği","Farklılaştırma","Dikey bütünleşme","Odaklanma"],c:2},
+ {t:"\"Yönetim (kontrol) alanı\" kavramı neyi ifade eder?",o:["İşletmenin faaliyet gösterdiği bölge","Bir yöneticinin doğrudan yönetebildiği ast sayısı","Yönetim kurulundaki üye sayısı","Denetim biriminin yetki sınırı"],c:1},
+ {t:"Cari oran nasıl hesaplanır?",o:["Özkaynaklar / Toplam varlıklar","Net kâr / Satışlar","Toplam borçlar / Özkaynaklar","Dönen varlıklar / Kısa vadeli yabancı kaynaklar"],c:3}
+];
+
+/* ================= BAŞLANGIÇ ================= */
+const params = new URLSearchParams(location.search);
+const joinCode = (params.get("oda")||"").trim();
+
+window.addEventListener("DOMContentLoaded", ()=>{
+  if(!firebaseConfig.apiKey || firebaseConfig.apiKey.startsWith("BURAYA")){ show("vSetup"); return; }
+  firebase.initializeApp(firebaseConfig);
+  db = firebase.database();
+  db.ref(".info/serverTimeOffset").on("value", s => serverOffset = s.val()||0);
+  if(joinCode) Player.start(joinCode); else Host.init();
+});
+
+/* =====================================================================
+   YÖNETİCİ (PC)
+   ===================================================================== */
+const Host = {
+  qs: [], code: null, room: null, state: null, players: {}, answers: {}, timer: null, revealing: false,
+
+  init(){
+    try{ this.qs = JSON.parse(localStorage.getItem("qz_questions")) || null; }catch(e){ this.qs = null; }
+    if(!Array.isArray(this.qs) || !this.qs.length) this.qs = JSON.parse(JSON.stringify(ORNEK));
+    $("ruleInfo").textContent = `${SURE} sn · ${MAKS_PUAN} puan · her saniye −${SANIYE_KAYBI} · son saniye ${MIN_PUAN} puan`;
+    $("btnAddQ").onclick = ()=>{ this.qs.push({t:"",o:["","","",""],c:0}); this.save(); this.renderEditor(); window.scrollTo(0,document.body.scrollHeight); };
+    $("btnCreate").onclick = ()=> this.createRoom();
+    $("btnBulk").onclick = ()=> $("bulkBox").classList.remove("hidden");
+    $("btnBulkCancel").onclick = ()=> $("bulkBox").classList.add("hidden");
+    $("btnBulkOk").onclick = ()=> this.bulkImport();
+    $("btnStart").onclick = ()=> this.next();
+    $("btnNext").onclick = ()=> this.next();
+    $("btnEndQ").onclick = ()=> this.reveal();
+    $("btnBackEd").onclick = ()=> { show("vEditor"); this.renderEditor(); this.showResume(); };
+    $("btnNew").onclick = ()=> { localStorage.removeItem("qz_host_room"); this.detach(); show("vEditor"); this.renderEditor(); this.showResume(); };
+    $("btnFull").onclick = ()=> document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen();
+    $("btnForget").onclick = ()=> { localStorage.removeItem("qz_host_room"); this.showResume(); };
+    $("btnResume").onclick = ()=> this.openRoom(localStorage.getItem("qz_host_room"));
+    show("vEditor"); this.renderEditor(); this.showResume();
+  },
+  save(){ localStorage.setItem("qz_questions", JSON.stringify(this.qs)); $("qCount").textContent = `(${this.qs.length})`; },
+  showResume(){
+    const c = localStorage.getItem("qz_host_room");
+    $("resumeBox").classList.toggle("hidden", !c); $("resumeCode").textContent = c||"";
+  },
+  renderEditor(){
+    this.save();
+    const list = $("qList"); list.replaceChildren();
+    this.qs.forEach((q,i)=>{
+      const card = el("div","card qcard");
+      const head = el("div","qhead"); head.append(el("span","qnum",i+1));
+      const t = el("input"); t.placeholder="Soru metni"; t.value=q.t; t.oninput=()=>{q.t=t.value;this.save();};
+      const del = el("button","x","✕"); del.title="Soruyu sil"; del.onclick=()=>{ this.qs.splice(i,1); this.renderEditor(); };
+      head.append(t, del); card.append(head);
+      const opts = el("div","opts");
+      q.o.forEach((o,j)=>{
+        const r = el("label","opt");
+        const rb = el("input"); rb.type="radio"; rb.name="c"+i; rb.checked = q.c===j; rb.onchange=()=>{q.c=j;this.save();};
+        const tag = el("span","tag o"+j, LET[j]);
+        const oi = el("input"); oi.placeholder = LET[j]+" şıkkı"; oi.value=o; oi.oninput=()=>{q.o[j]=oi.value;this.save();};
+        r.append(rb, tag, oi); opts.append(r);
+      });
+      card.append(opts); list.append(card);
+    });
+  },
+  bulkImport(){
+    const lines = $("bulkTxt").value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean);
+    const out = [], bad = [];
+    lines.forEach((l,i)=>{
+      const p = l.split(l.includes("\t") ? "\t" : "|").map(s=>s.trim());
+      const ci = p[5] ? "ABCD".indexOf(p[5].toUpperCase()[0]) : -1;
+      if(p.length<6 || ci<0 || p.slice(0,5).some(x=>!x)) bad.push(i+1);
+      else out.push({t:p[0],o:p.slice(1,5),c:ci});
+    });
+    if(bad.length){ $("edErr").textContent = "Şu satırlar okunamadı: "+bad.join(", "); return; }
+    if(!out.length) return;
+    this.qs = out; $("edErr").textContent=""; $("bulkBox").classList.add("hidden"); $("bulkTxt").value=""; this.renderEditor();
+  },
+  validate(){
+    const bad = this.qs.map((q,i)=> (!q.t.trim() || q.o.some(o=>!o.trim())) ? i+1 : 0).filter(Boolean);
+    if(!this.qs.length) return "En az bir soru ekle.";
+    if(bad.length) return "Boş alanı olan sorular: "+bad.join(", ");
+    return "";
+  },
+  async createRoom(){
+    const err = this.validate(); $("edErr").textContent = err; if(err) return;
+    let code, tries=0;
+    do{ code = String(Math.floor(1000+Math.random()*9000)); tries++; }
+    while((await db.ref("rooms/"+code+"/state").get()).exists() && tries<20);
+    localStorage.setItem("qz_room_q_"+code, JSON.stringify(this.qs));
+    await db.ref("rooms/"+code).set({ state:{phase:"lobby", q:-1, total:this.qs.length, createdAt:TS()} });
+    localStorage.setItem("qz_host_room", code);
+    this.openRoom(code);
+  },
+  detach(){ if(this.room){ this.room.off(); this.room.child("players").off(); this.room.child("state").off(); } if(this.ansRef) this.ansRef.off(); clearInterval(this.timer); this.room=null; },
+  async openRoom(code){
+    this.detach();
+    const st = await db.ref("rooms/"+code+"/state").get();
+    if(!st.exists()){ localStorage.removeItem("qz_host_room"); this.showResume(); return; }
+    try{ this.qs = JSON.parse(localStorage.getItem("qz_room_q_"+code)) || this.qs; }catch(e){}
+    this.code = code; this.room = db.ref("rooms/"+code);
+    const url = location.origin + location.pathname + "?oda=" + code;
+    $("lbCode").textContent = code; $("gCode").textContent = code; $("lbUrl").textContent = url;
+    $("lbQ").textContent = this.qs.length + " soru · " + SURE + " sn";
+    $("qrbox").replaceChildren();
+    new QRCode($("qrbox"), {text:url, width:360, height:360, correctLevel:QRCode.CorrectLevel.M});
+    this.room.child("players").on("value", s => { this.players = s.val()||{}; this.renderPlayers(); });
+    this.room.child("state").on("value", s => { this.state = s.val(); this.onState(); });
+  },
+  renderPlayers(){
+    const list = sortedPlayers(this.players).sort((a,b)=>(a.joinedAt||0)-(b.joinedAt||0));
+    $("lbCount").textContent = list.length;
+    const box = $("lbPlayers"); box.replaceChildren(); list.forEach(p=> box.append(el("span","chip",p.name)));
+    $("btnStart").disabled = !list.length;
+    this.updateAnswered();
+  },
+  onState(){
+    const s = this.state; if(!s) return;
+    clearInterval(this.timer);
+    if(this.ansRef){ this.ansRef.off(); this.ansRef=null; }
+    if(s.phase==="lobby"){ show("vLobby"); return; }
+    if(s.phase==="final"){ this.renderFinal(); return; }
+    show("vGame");
+    const q = this.qs[s.q];
+    $("gNum").textContent = `Soru ${s.q+1} / ${s.total}`;
+    $("gText").textContent = q.t;
+    const box = $("gOpts"); box.replaceChildren();
+    q.o.forEach((o,j)=>{ const d = el("div","hopt o"+j); d.append(el("span","shape",SHAPES[j]), el("span",null,o)); box.append(d); });
+    if(s.phase==="question"){
+      this.revealing = false;
+      $("gReveal").classList.add("hidden"); $("btnNext").classList.add("hidden"); $("btnEndQ").classList.remove("hidden");
+      $("gTimer").classList.remove("hidden");
+      this.ansRef = this.room.child("answers/"+s.q);
+      this.ansRef.on("value", a => { this.answers = a.val()||{}; this.updateAnswered(); });
+      const tick = ()=>{
+        if(typeof s.startAt!=="number") return;
+        const left = Math.max(0, s.startAt + SURE*1000 - now());
+        $("gTime").textContent = Math.ceil(left/1000);
+        $("gTimer").style.setProperty("--p", left/(SURE*10));
+        if(left<=0){ clearInterval(this.timer); setTimeout(()=>this.reveal(), 700); }
+      };
+      tick(); this.timer = setInterval(tick, 100);
+    } else if(s.phase==="reveal"){
+      this.room.child("reveal").get().then(r => this.renderReveal(r.val()));
+    }
+  },
+  updateAnswered(){
+    if(!this.state || this.state.phase!=="question") return;
+    const total = Object.keys(this.players).length;
+    const n = Object.keys(this.answers).filter(id=>this.players[id]).length;
+    $("gAnswered").textContent = `Cevaplayan: ${n} / ${total}`;
+    if(total>0 && n>=total) setTimeout(()=>this.reveal(), 600);
+  },
+  async next(){
+    const s = this.state; const q = (s ? s.q : -1) + 1;
+    if(q >= this.qs.length){ await this.room.child("state").update({phase:"final"}); return; }
+    const Q = this.qs[q];
+    await this.room.update({
+      "current": { q, t:Q.t, o:Q.o },
+      "state": { phase:"question", q, total:this.qs.length, startAt:TS() }
+    });
+  },
+  async reveal(){
+    const s = this.state;
+    if(this.revealing || !s || s.phase!=="question" || typeof s.startAt!=="number") return;
+    this.revealing = true; clearInterval(this.timer);
+    const Q = this.qs[s.q];
+    const ans = (await this.room.child("answers/"+s.q).get()).val() || {};
+    const players = (await this.room.child("players").get()).val() || {};
+    const results = {}, dist = [0,0,0,0]; let winner = null; const upd = {};
+    for(const [pid,a] of Object.entries(ans)){
+      if(!players[pid] || typeof a.t!=="number") continue;
+      const sn = (a.t - s.startAt)/1000;
+      if(sn > SURE + 1) continue;               // süre bittikten sonra gelen cevap sayılmaz
+      if(a.c>=0 && a.c<4) dist[a.c]++;
+      const ok = a.c === Q.c, pts = ok ? puanHesapla(sn) : 0;
+      results[pid] = { ok, pts, c:a.c, sn: Math.round(Math.max(sn,0)*10)/10 };
+      if(ok && (!winner || pts>winner.pts || (pts===winner.pts && sn<winner.sn))) winner = { pid, name:players[pid].name, pts, sn: results[pid].sn };
+      if(pts) upd["players/"+pid+"/score"] = (players[pid].score||0) + pts;
+    }
+    upd["reveal"] = { q:s.q, correct:Q.c, dist, winner: winner||null, results };
+    upd["state/phase"] = "reveal";
+    await this.room.update(upd);
+  },
+  renderReveal(r){
+    if(!r || r.q!==this.state.q) return;
+    $("gTimer").classList.add("hidden"); $("btnEndQ").classList.add("hidden");
+    [...$("gOpts").children].forEach((d,j)=>{
+      d.classList.toggle("right", j===r.correct); d.classList.toggle("dim", j!==r.correct);
+      d.append(el("span","cnt", arr(r.dist)[j]||0));
+    });
+    const total = Object.keys(this.players).length, n = Object.keys(r.results||{}).length;
+    $("gAnswered").textContent = `Cevaplayan: ${n} / ${total}`;
+    const w = $("gWinner"); w.replaceChildren();
+    if(r.winner){ w.append(el("small",null,"Bu turun birincisi"), document.createTextNode(`🏆 ${r.winner.name}  ·  +${r.winner.pts} puan  ·  ${r.winner.sn} sn`)); }
+    else w.append(el("small",null,"Bu tur"), document.createTextNode("Kimse doğru bilemedi 😅"));
+    boardRows($("gBoard"), sortedPlayers(this.players), r.results, 5);
+    $("gReveal").classList.remove("hidden");
+    const last = this.state.q+1 >= this.qs.length;
+    $("btnNext").textContent = last ? "Sonuçları göster 🏁" : "Sonraki soru ▶";
+    $("btnNext").classList.remove("hidden");
+  },
+  renderFinal(){
+    show("vFinal");
+    const list = sortedPlayers(this.players);
+    const pod = $("fPodium"); pod.replaceChildren();
+    [[1,"p2"],[0,"p1"],[2,"p3"]].forEach(([i,c])=>{
+      if(!list[i]) return;
+      const d = el("div","pod "+c);
+      d.append(el("div","nm",list[i].name), el("div","mut",list[i].score+" puan"));
+      const b = el("div","bar", i+1); d.append(b); pod.append(d);
+    });
+    boardRows($("fBoard"), list);
+  }
+};
+
+/* =====================================================================
+   OYUNCU (TELEFON)
+   ===================================================================== */
+const Player = {
+  code:null, room:null, pid:null, name:null, state:null, players:{}, timer:null, myAnswer:null,
+
+  async start(code){
+    show("vPlayer");
+    this.code = code; this.room = db.ref("rooms/"+code);
+    const st = await this.room.child("state").get();
+    if(!st.exists()) return this.msg("😕","Oda bulunamadı", "QR kodu tekrar okutmayı dene.");
+    const key = "qz_pid_"+code;
+    let pid = localStorage.getItem(key);
+    if(pid){
+      const p = await this.room.child("players/"+pid).get();
+      if(p.exists()){ this.pid=pid; this.name=p.val().name; }
+    }
+    if(!this.name){
+      pid = this.room.child("players").push().key;
+      const used = new Set(Object.values((await this.room.child("players").get()).val()||{}).map(p=>p.name));
+      let name = null;
+      for(const n of shuffle(MARVEL.filter(n=>!used.has(n)))){
+        const r = await this.room.child("names/"+slug(n)).transaction(c => c===null ? pid : undefined);
+        if(r.committed){ name = n; break; }
+      }
+      if(!name) name = MARVEL[Math.floor(Math.random()*MARVEL.length)] + " " + (Math.floor(Math.random()*90)+10);
+      await this.room.child("players/"+pid).set({ name, score:0, joinedAt:TS() });
+      localStorage.setItem(key, pid);
+      this.pid = pid; this.name = name;
+    }
+    $("pName").textContent = this.name;
+    this.room.child("players").on("value", s => { this.players = s.val()||{}; this.updateScore(); });
+    this.room.child("state").on("value", s => { this.state = s.val(); this.onState(); });
+  },
+  msg(icon, title, sub){
+    const b = $("pBody"); b.replaceChildren();
+    if(icon) b.append(el("div","big-ic",icon));
+    b.append(el("div","hero",title)); if(sub) b.append(el("div","mut",sub));
+  },
+  myRank(){
+    const l = sortedPlayers(this.players); const i = l.findIndex(p=>p.id===this.pid);
+    return i<0 ? "-" : (i+1)+". / "+l.length;
+  },
+  updateScore(){
+    const me = this.players[this.pid]; $("pScore").textContent = ((me&&me.score)||0)+" puan";
+    if(this.state && this.state.phase==="lobby") this.renderLobby();
+  },
+  renderLobby(){
+    const b = $("pBody"); b.replaceChildren();
+    b.append(el("div","mut","Senin karakterin"), el("div","hero",this.name),
+      el("div","mut","Hazırsın! Yarışmanın başlaması bekleniyor…"), el("div","spinner"),
+      el("div","pill", Object.keys(this.players).length+" kişi katıldı"));
+  },
+  onState(){
+    const s = this.state; clearInterval(this.timer);
+    if(!s) return;
+    if(s.phase==="lobby") return this.renderLobby();
+    if(s.phase==="question") return this.renderQuestion(s);
+    if(s.phase==="reveal") return this.room.child("reveal").get().then(r=>this.renderReveal(r.val()));
+    if(s.phase==="final") return this.renderFinal();
+  },
+  async renderQuestion(s){
+    const cur = (await this.room.child("current").get()).val(); if(cur) cur.o = arr(cur.o);
+    if(!cur || cur.q!==s.q || this.state.phase!=="question" || this.state.q!==s.q) return;
+    const mine = (await this.room.child("answers/"+s.q+"/"+this.pid).get()).val();
+    const b = $("pBody"); b.replaceChildren(); b.className = "";
+    b.style.cssText = "flex:1;display:flex;flex-direction:column;margin-top:14px";
+    const head = el("div","row"); head.append(el("span","pill",`Soru ${s.q+1} / ${s.total}`), el("div","sp"));
+    const tl = el("span","pill"); head.append(tl);
+    const bar = el("div","pbar"); const fill = el("i"); bar.append(fill);
+    b.append(head, el("div","ptext",cur.t), bar);
+    const area = el("div"); b.append(area);
+    const tick = ()=>{
+      const left = Math.max(0, (s.startAt||now()) + SURE*1000 - now());
+      tl.textContent = Math.ceil(left/1000)+" sn"; fill.style.width = (left/(SURE*10))+"%";
+      if(left<=0){ clearInterval(this.timer); if(!this.answered) { area.replaceChildren(); area.append(this.box("⌛","Süre doldu","Sonuçlar birazdan…")); } }
+    };
+    this.answered = !!mine;
+    const drawWait = (c)=>{ area.replaceChildren(); area.append(this.box("✅","Cevabın alındı", `Seçimin: ${LET[c]} · ${cur.o[c]}`)); };
+    if(mine){ drawWait(mine.c); }
+    else{
+      const g = el("div","popts");
+      cur.o.forEach((o,j)=>{
+        const btn = el("button","popt o"+j); btn.append(el("span","shape",SHAPES[j]), el("span",null,o));
+        btn.onclick = async ()=>{
+          if(this.answered) return; this.answered = true;
+          [...g.children].forEach(x=>x.disabled=true);
+          drawWait(j);
+          await this.room.child("answers/"+s.q+"/"+this.pid).transaction(c => c===null ? {c:j, t:TS()} : undefined);
+        };
+        g.append(btn);
+      });
+      area.append(g);
+    }
+    tick(); this.timer = setInterval(tick, 100);
+  },
+  box(icon,title,sub){
+    const d = el("div","center"); d.style.marginTop="40px";
+    d.append(el("div","big-ic",icon), el("div","hero",title)); if(sub) d.append(el("div","mut",sub)); return d;
+  },
+  renderReveal(r){
+    if(!r || !this.state || r.q!==this.state.q) return;
+    const b = $("pBody"); b.className="center"; b.style.cssText=""; b.replaceChildren();
+    const me = (r.results||{})[this.pid];
+    if(!me){ b.append(el("div","big-ic","⌛"), el("div","hero","Cevap vermedin")); }
+    else if(me.ok){ b.append(el("div","big-ic","🎉"), el("div","hero","Doğru!"), el("div","score-big","+"+me.pts), el("div","mut",me.sn+" saniyede bildin")); }
+    else { b.append(el("div","big-ic","❌"), el("div","hero","Yanlış"), el("div","mut","Bu sorudan puan alamadın")); }
+    const w = el("div","card"); w.style.marginTop="10px";
+    w.append(el("div","mut","Bu turun birincisi"), el("div",null, r.winner ? (r.winner.pid===this.pid ? "🏆 SEN! ("+r.winner.name+")" : "🏆 "+r.winner.name) : "Kimse doğru bilemedi"));
+    w.lastChild.style.cssText="font-size:22px;font-weight:800;margin-top:4px";
+    const me2 = this.players[this.pid]||{};
+    b.append(w, el("div","pill","Toplam: "+(me2.score||0)+" puan · Sıran: "+this.myRank()));
+  },
+  renderFinal(){
+    const b = $("pBody"); b.className="center"; b.style.cssText=""; b.replaceChildren();
+    const l = sortedPlayers(this.players); const i = l.findIndex(p=>p.id===this.pid);
+    const ic = ["🥇","🥈","🥉"][i] || "🏁";
+    const me = this.players[this.pid]||{};
+    b.append(el("div","big-ic",ic), el("div","hero","Yarışma bitti!"), el("div","score-big",(me.score||0)+" puan"),
+      el("div","pill","Sıralaman: "+this.myRank()), el("div","mut","Katıldığın için teşekkürler, "+this.name+"!"));
+  }
+};
+</script>
+</body>
+</html>
