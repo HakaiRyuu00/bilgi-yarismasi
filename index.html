@@ -127,7 +127,13 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
 .spinner{width:42px;height:42px;border-radius:50%;border:4px solid #ffffff22;border-top-color:var(--acc2);animation:spin 1s linear infinite}
 @keyframes spin{to{transform:rotate(360deg)}}
 
+.row>*{min-width:0}
+#ruleInfo{white-space:normal}
 @media (max-width:900px){
+  .wrap{padding:14px}
+  .row .btn{padding:10px 14px;font-size:15px}
+  #setSel,#setName{flex:1 1 100%;max-width:none!important}
+  h1{font-size:26px}.qtext{font-size:24px}
   .lobby{grid-template-columns:1fr}.qtext{font-size:28px}.hopt{font-size:20px;min-height:70px}
   .opts{grid-template-columns:1fr}.code{font-size:44px}
 }
@@ -284,6 +290,9 @@ function boardRows(container, list, gains, limit){
   });
 }
 
+/* ================= HAZIR YARIŞMALAR (her cihazda görünür) ================= */
+const HAZIR = [{"id": "hazir-doomsday", "name": "Doomsday Öncesi MCU Testi", "qs": [{"t": "Thor'un üvey kardeşi olan hileler tanrısı kimdir?", "o": ["Hogun", "Odin", "Loki", "Heimdall"], "c": 2}, {"t": "Tony Stark'ın barışı korumak için yarattığı ama insanlığı yok etmeye kalkan yapay zekâ kimdir?", "o": ["J.A.R.V.I.S.", "Thanos", "Ultron", "Vision"], "c": 2}, {"t": "Kaptan Amerika'nın II. Dünya Savaşı'ndaki baş düşmanı olan HYDRA lideri kimdir?", "o": ["Baron Zemo", "Red Skull", "Ultron", "Ronan"], "c": 1}, {"t": "Beyni yıkanıp suikastçı Winter Soldier'a dönüştürülen, Kaptan Amerika'nın en yakın arkadaşı kimdir?", "o": ["Sam Wilson", "Clint Barton", "Bucky Barnes", "Nick Fury"], "c": 2}, {"t": "Wakanda'yı dünyanın en gelişmiş ülkesi yapan değerli metal hangisidir?", "o": ["Vibranyum", "Uru", "Adamantium", "Altın"], "c": 0}, {"t": "Avengers: Endgame'in sonunda Thor, Yeni Asgard'ın yönetimini kime bırakır?", "o": ["Loki", "Korg", "Heimdall", "Valkyrie"], "c": 3}, {"t": "Ant-Man ve Wasp: Quantumania'da Kuantum Âlemi'ne sürgün edilmiş, zamanda yolculuk yapan kötü kimdir?", "o": ["Yellowjacket", "Kang (Fatih Kang)", "Ultron", "Ghost"], "c": 1}, {"t": "Wanda Maximoff'un Age of Ultron'da hayatını kaybeden ikiz kardeşi kimdir?", "o": ["Pietro (Quicksilver)", "Bucky", "Vision", "Billy"], "c": 0}, {"t": "WandaVision'da \"meraklı komşu\" gibi görünen ama aslında güçlü bir cadı olan karakter kimdir?", "o": ["Agatha Harkness", "Darcy Lewis", "Monica Rambeau", "Hela"], "c": 0}, {"t": "Black Widow Natasha'nın Red Room'da birlikte büyüdüğü kız kardeşi ve Thunderbolts ekibinin lideri kimdir?", "o": ["Yelena Belova", "Maria Hill", "Melina Vostokoff", "Kate Bishop"], "c": 0}, {"t": "Avengers: Doomsday'in ana kötüsü olan, Fantastik Dörtlü'nün ezeli düşmanı, demir maskeli Latveria hükümdarı kimdir?", "o": ["Galactus", "Kang", "Mephisto", "Doktor Doom"], "c": 3}, {"t": "Captain America: Civil War'da Avengers'ı Kaptan Amerika ve Iron Man takımları olarak ikiye bölen anlaşma hangisidir?", "o": ["S.H.I.E.L.D. Protokolü", "Asgard Barışı", "Sokovya Anlaşmaları", "Wakanda Antlaşması"], "c": 2}, {"t": "Fantastik Dörtlü: İlk Adımlar'ın kredi sonrası sahnesinde Doktor Doom kimi ziyaret eder?", "o": ["Galactus'u", "Reed ve Sue'nun oğlu Franklin Richards'ı", "Johnny Storm'u", "Silver Surfer'ı"], "c": 1}, {"t": "Civil War'un sonunda Iron Man'i Kaptan Amerika'ya karşı öfkelendiren gerçek nedir?", "o": ["Hulk'un Avengers'ı terk etmesi", "Kaptan Amerika'nın Avengers'tan ayrılması", "Thanos'un Dünya'ya gelmesi", "Winter Soldier'ın, Tony'nin anne ve babasını öldürmüş olması"], "c": 3}, {"t": "Thunderbolts* filminin sonunda ekip hangi isimle tanıtılır ve Doomsday'e bu adla katılır?", "o": ["Gizli Savaşçılar", "Dark Avengers", "Yenilmezler 2.0", "Yeni Avengers (New Avengers)"], "c": 3}, {"t": "Avengers: Doomsday'in, Doktor Doom'a odaklanmadan önceki planlanan adı neydi?", "o": ["Avengers: Time Runs Out", "Avengers: The Kang Dynasty", "Avengers: Age of Doom", "Avengers: Infinity War 2"], "c": 1}, {"t": "Doomsday fragmanında Avengers'la karşı karşıya gelen, daha önce Fox filmlerinde gördüğümüz mutant ekibi hangisidir?", "o": ["Defenders", "Inhumans", "Eternals", "X-Men"], "c": 3}, {"t": "Doomsday ve Secret Wars'un büyük tehdidi olarak görülen, iki evrenin birbirine çarpıp yok olmasına ne denir?", "o": ["Incursion (evren çarpışması)", "Blip", "Nexus", "Snap"], "c": 0}, {"t": "Hayranların en çok konuştuğu Doomsday teorisine göre Doktor Doom aslında kimdir?", "o": ["Gelecekteki Reed Richards", "Thanos'un oğlu", "Başka bir evrendeki Tony Stark'ın bir versiyonu", "Kılık değiştirmiş Loki"], "c": 2}, {"t": "Doomsday'in devamı olan ve Çoklu Evren Destanı'nı bitirecek olan film hangisidir?", "o": ["Avengers: Endgame 2", "Avengers: Secret Wars", "Avengers: Age of Doom", "Avengers: Multiverse War"], "c": 1}]}, {"id": "hazir-air10", "name": "Air (2023) - 10 Soru", "qs": [{"t": "Sonny, basketbol bütçesinin tamamını kime harcamak ister?", "o": ["Tek bir oyuncuya: Michael Jordan'a", "Üç farklı çaylak oyuncuya", "Televizyon reklamlarına", "Lise turnuvalarına"], "c": 0}, {"t": "Nike'ın basketbol bölümünün oyuncu bütçesi ne kadardır?", "o": ["50.000 $", "1 milyon $", "5 milyon $", "250.000 $"], "c": 3}, {"t": "Sonny, Jordan ailesiyle görüşmek için nereye gider?", "o": ["Chicago, Illinois", "Wilmington, Kuzey Karolina", "New York", "Los Angeles, Kaliforniya"], "c": 1}, {"t": "Jordan'ın menajeri David Falk, Sonny'ye neden çok kızar?", "o": ["Teklifi çok düşük tuttuğu için", "Basına açıklama yaptığı için", "Kendisine sormadan aileyle görüşmeye gittiği için", "Toplantıya geç kaldığı için"], "c": 2}, {"t": "Nike, Michael Jordan'ı kapmak için hangi iki markayla yarışır?", "o": ["Converse ve Adidas", "Puma ve Reebok", "Fila ve Kappa", "Asics ve New Balance"], "c": 0}, {"t": "Adidas, Michael'a teklifinin yanında hangi marka araba vermeyi kabul eder?", "o": ["Ferrari", "Porsche", "Mercedes-Benz", "Cadillac"], "c": 2}, {"t": "Nike'ın hazırladığı Air Jordan ağırlıklı olarak hangi renklerdedir?", "o": ["Siyah ve altın", "Beyaz ve kırmızı", "Mavi ve beyaz", "Tamamen siyah"], "c": 1}, {"t": "Ayakkabının renkleri NBA kuralına uymadığı için kesilecek cezaları kim ödemeyi kabul eder?", "o": ["Michael Jordan", "Chicago Bulls", "David Falk", "Nike, yani Phil Knight"], "c": 3}, {"t": "Deloris Jordan anlaşma için son olarak hangi şartı koyar?", "o": ["Michael'a bir ev alınması", "Sözleşmenin 10 yıl sürmesi", "Satılan her ayakkabıdan Michael'a pay verilmesi", "Ayakkabının sadece Chicago'da satılması"], "c": 2}, {"t": "\"Bir ayakkabı, oğlum içine girene kadar sadece bir ayakkabıdır.\" sözünü telefonda kim söyler?", "o": ["Phil Knight", "Deloris Jordan", "David Falk", "Rob Strasser"], "c": 1}]}];
+
 /* ================= ÖRNEK SORULAR ================= */
 const ORNEK = [
  {t:"İşletmenin temel amacı genellikle aşağıdakilerden hangisidir?",o:["Vergi toplamak","Kâr elde etmek","Para basmak","Kanun yapmak"],c:1},
@@ -335,6 +344,7 @@ const Host = {
     $("btnSetCopy").onclick = ()=> this.addSet(this.set.name+" (kopya)", JSON.parse(JSON.stringify(this.qs)));
     $("btnSetDel").onclick = ()=> {
       if(!confirm(`"${this.set.name}" yarışması ve ${this.qs.length} sorusu silinsin mi?`)) return;
+      if(HAZIR.some(s=>s.id===this.set.id)){ let d=[]; try{ d=JSON.parse(localStorage.getItem("qz_deleted"))||[]; }catch(e){} d.push(this.set.id); localStorage.setItem("qz_deleted", JSON.stringify(d)); }
       this.sets = this.sets.filter(s=>s!==this.set);
       if(!this.sets.length) this.sets.push({id:"s"+Date.now(), name:"Yeni yarışma", qs:[{t:"",o:["","","",""],c:0}]});
       this.selectSet(this.sets[0].id);
@@ -372,6 +382,10 @@ const Host = {
       let old = null; try{ old = JSON.parse(localStorage.getItem("qz_questions")); }catch(e){}
       this.sets = [{ id:"s"+Date.now(), name:"Örnek yarışma (İşletme)", qs: (Array.isArray(old)&&old.length) ? old : JSON.parse(JSON.stringify(ORNEK)) }];
     }
+    // hazır yarışmaları ekle (silinmedikçe her cihazda görünür)
+    let silinen = []; try{ silinen = JSON.parse(localStorage.getItem("qz_deleted"))||[]; }catch(e){}
+    const yeni = HAZIR.filter(s=>!silinen.includes(s.id) && !this.sets.some(x=>x.id===s.id)).map(s=>JSON.parse(JSON.stringify(s)));
+    this.sets = [...yeni, ...this.sets];
     const act = localStorage.getItem("qz_active");
     this.set = this.sets.find(s=>s.id===act) || this.sets[0];
     this.qs = this.set.qs;
