@@ -229,7 +229,7 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
   <div id="gReveal" class="hidden">
     <div class="winner" id="gWinner"></div>
     <div class="row" style="margin-top:20px;align-items:flex-start">
-      <div class="sp board" id="gBoard"></div>
+      <div class="sp board"><h2 id="gBoardTitle" style="margin:0">🏅 İlk 5</h2><div id="gBoard"></div></div>
     </div>
   </div>
   <div class="row" style="margin-top:24px"><div class="sp"></div>
@@ -242,7 +242,7 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
 <section id="vFinal" class="wrap hidden">
   <div class="brand"><span class="logo">QUIZ</span> Sonuçlar</div>
   <div class="podium" id="fPodium"></div>
-  <div class="card"><h2>Tam sıralama</h2><div id="fBoard"></div></div>
+  <div class="card"><h2>🏆 İlk 5</h2><div id="fBoard"></div></div>
   <div class="row" style="margin-top:20px"><div class="sp"></div><button class="btn" id="btnNew">Yeni yarışma</button></div>
 </section>
 
@@ -492,7 +492,7 @@ const Host = {
         const left = Math.max(0, s.startAt + SURE*1000 - now());
         $("gTime").textContent = Math.ceil(left/1000);
         $("gTimer").style.setProperty("--p", left/(SURE*10));
-        if(left<=0){ clearInterval(this.timer); setTimeout(()=>this.reveal(), 700); }
+        if(left<=0){ clearInterval(this.timer); const q = s.q; setTimeout(()=>{ if(this.state && this.state.phase==="question" && this.state.q===q) this.reveal(); }, 700); }
       };
       tick(); this.timer = setInterval(tick, 100);
     } else if(s.phase==="reveal"){
@@ -504,10 +504,12 @@ const Host = {
     const total = Object.keys(this.players).length;
     const n = Object.keys(this.answers).filter(id=>this.players[id]).length;
     $("gAnswered").textContent = `Cevaplayan: ${n} / ${total}`;
-    if(total>0 && n>=total) setTimeout(()=>this.reveal(), 600);
+    if(total>0 && n>=total){ const q = this.state.q; setTimeout(()=>{ if(this.state && this.state.phase==="question" && this.state.q===q) this.reveal(); }, 600); }
   },
   async next(){
-    const s = this.state; const q = (s ? s.q : -1) + 1;
+    const s = this.state;
+    clearTimeout(this.autoFinal);
+    if(s && s.phase!=="reveal" && s.phase!=="lobby") return; const q = (s ? s.q : -1) + 1;
     if(q >= this.qs.length){ await this.room.child("state").update({phase:"final"}); return; }
     const Q = this.qs[q];
     await this.room.update({
@@ -552,8 +554,17 @@ const Host = {
     boardRows($("gBoard"), sortedPlayers(this.players), r.results, 5);
     $("gReveal").classList.remove("hidden");
     const last = this.state.q+1 >= this.qs.length;
+    $("gBoardTitle").textContent = last ? "🏅 Son durum – İlk 5" : "🏅 İlk 5";
     $("btnNext").textContent = last ? "Sonuçları göster 🏁" : "Sonraki soru ▶";
     $("btnNext").classList.remove("hidden");
+    clearTimeout(this.autoFinal); clearInterval(this.autoTick);
+    if(last){
+      // son soru: birkaç saniye sonra otomatik olarak final ekranına (ilk 5) geç
+      let n = 6;
+      const upd = ()=>{ $("btnNext").textContent = `Sonuçlar ${n} sn içinde… 🏁`; n--; };
+      upd(); this.autoTick = setInterval(()=>{ if(n<0) return clearInterval(this.autoTick); upd(); }, 1000);
+      this.autoFinal = setTimeout(()=>{ clearInterval(this.autoTick); this.next(); }, 6000);
+    }
   },
   renderFinal(){
     show("vFinal");
@@ -565,7 +576,8 @@ const Host = {
       d.append(el("div","nm",list[i].name), el("div","mut",list[i].score+" puan"));
       const b = el("div","bar", i+1); d.append(b); pod.append(d);
     });
-    boardRows($("fBoard"), list);
+    clearTimeout(this.autoFinal); clearInterval(this.autoTick);
+    boardRows($("fBoard"), list, null, 5);
   }
 };
 
