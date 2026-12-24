@@ -117,6 +117,9 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
 .center{flex:1;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;gap:14px}
 .hero{font-size:38px;font-weight:900;color:var(--acc2);line-height:1.1}
 .ptext{font-size:20px;font-weight:700;margin:12px 0;text-align:center}
+.qimg{display:block;margin:0 auto 8px;max-width:min(560px,90%);max-height:34vh;border-radius:12px;box-shadow:0 6px 24px #0008;background:#fff}
+.pimg{display:block;margin:6px auto 0;max-width:100%;max-height:150px;border-radius:10px;background:#fff}
+.edimg{display:flex;gap:10px;align-items:center;margin-top:8px}.edimg img{height:42px;border-radius:6px;background:#fff}
 .pbar{height:8px;background:#ffffff1a;border-radius:9px;overflow:hidden}
 .pbar i{display:block;height:100%;background:var(--acc2);width:100%}
 .popts{display:grid;grid-template-columns:1fr;gap:10px;margin-top:12px}
@@ -231,6 +234,7 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
     <div class="timer" id="gTimer" style="--p:100"><span id="gTime">15</span></div>
   </div>
   <div class="qtext" id="gText"></div>
+  <img id="gImg" class="qimg hidden" alt="Soru görseli">
   <div class="hopts" id="gOpts"></div>
   <div id="gReveal" class="hidden">
     <div class="winner" id="gWinner"></div>
@@ -248,7 +252,7 @@ h1{font-size:34px}h2{font-size:24px;margin-bottom:12px}
 <section id="vFinal" class="wrap hidden">
   <div class="brand"><span class="logo">QUIZ</span> Sonuçlar</div>
   <div class="podium" id="fPodium"></div>
-  <div class="card"><h2>🏆 İlk 5</h2><div id="fBoard"></div></div>
+  <div class="card"><h2>🏆 İlk 10</h2><div id="fBoard"></div></div>
   <div class="row" style="margin-top:20px"><div class="sp"></div><button class="btn" id="btnNew">Yeni yarışma</button></div>
 </section>
 
@@ -268,6 +272,7 @@ const el = (tag, cls, txt) => { const e=document.createElement(tag); if(cls) e.c
 const views = ["vSetup","vEditor","vLobby","vGame","vFinal","vPlayer"];
 const show = v => views.forEach(x => $(x).classList.toggle("hidden", x!==v));
 const arr = v => Array.isArray(v) ? v : Object.keys(v||{}).sort((a,b)=>a-b).map(k=>v[k]);
+const safeImg = u => (typeof u==="string" && /^https:\/\/\S+$/i.test(u.trim())) ? u.trim() : "";
 const slug = s => s.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi,"_");
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
 const puanHesapla = sn => Math.max(MIN_PUAN, Math.round(MAKS_PUAN - SANIYE_KAYBI*Math.min(Math.max(sn,0),SURE)));
@@ -360,7 +365,7 @@ const Host = {
       const f = $("setFile").files[0]; $("setFile").value = ""; if(!f) return;
       try{
         const d = JSON.parse(await f.text());
-        const qs = (Array.isArray(d) ? d : d.qs).map(q=>({t:String(q.t||""), o:[0,1,2,3].map(j=>String((q.o||[])[j]||"")), c:[0,1,2,3].includes(q.c)?q.c:0}));
+        const qs = (Array.isArray(d) ? d : d.qs).map(q=>({t:String(q.t||""), o:[0,1,2,3].map(j=>String((q.o||[])[j]||"")), c:[0,1,2,3].includes(q.c)?q.c:0, img:safeImg(q.img)}));
         if(!qs.length) throw 0;
         this.addSet(d.name || f.name.replace(/\.json$/i,""), qs);
         $("edErr").textContent = "";
@@ -427,7 +432,12 @@ const Host = {
         const oi = el("input"); oi.placeholder = LET[j]+" şıkkı"; oi.value=o; oi.oninput=()=>{q.o[j]=oi.value;this.save();};
         r.append(rb, tag, oi); opts.append(r);
       });
-      card.append(opts); list.append(card);
+      const ei = el("div","edimg");
+      const ii = el("input"); ii.placeholder = "Görsel bağlantısı (isteğe bağlı, https://...)"; ii.value = q.img||"";
+      const prev = el("img"); prev.alt=""; const showPrev=()=>{ const u=safeImg(ii.value); prev.classList.toggle("hidden",!u); if(u) prev.src=u; };
+      ii.oninput=()=>{ q.img = safeImg(ii.value); this.save(); showPrev(); };
+      ei.append(ii, prev); showPrev();
+      card.append(opts, ei); list.append(card);
     });
   },
   bulkImport(){
@@ -493,6 +503,8 @@ const Host = {
     const q = this.qs[s.q];
     $("gNum").textContent = `Soru ${s.q+1} / ${s.total}`;
     $("gText").textContent = q.t;
+    const gi = $("gImg"), qi = safeImg(q.img);
+    gi.classList.toggle("hidden", !qi); if(qi) gi.src = qi; else gi.removeAttribute("src");
     const box = $("gOpts"); box.replaceChildren();
     q.o.forEach((o,j)=>{ const d = el("div","hopt o"+j); d.append(el("span","shape",SHAPES[j]), el("span",null,o)); box.append(d); });
     if(s.phase==="question"){
@@ -527,7 +539,7 @@ const Host = {
     if(q >= this.qs.length){ await this.room.child("state").update({phase:"final"}); return; }
     const Q = this.qs[q];
     await this.room.update({
-      "current": { q, t:Q.t, o:Q.o },
+      "current": { q, t:Q.t, o:Q.o, img:safeImg(Q.img)||null },
       "state": { phase:"question", q, total:this.qs.length, startAt:TS() }
     });
   },
@@ -591,7 +603,7 @@ const Host = {
       const b = el("div","bar", i+1); d.append(b); pod.append(d);
     });
     clearTimeout(this.autoFinal); clearInterval(this.autoTick);
-    boardRows($("fBoard"), list, null, 5);
+    boardRows($("fBoard"), list, null, 10);
   }
 };
 
@@ -665,7 +677,9 @@ const Player = {
     const head = el("div","row"); head.append(el("span","pill",`Soru ${s.q+1} / ${s.total}`), el("div","sp"));
     const tl = el("span","pill"); head.append(tl);
     const bar = el("div","pbar"); const fill = el("i"); bar.append(fill);
-    b.append(head, el("div","ptext",cur.t), bar);
+    b.append(head);
+    const pi = safeImg(cur.img); if(pi){ const im = el("img","pimg"); im.alt="Soru görseli"; im.src = pi; b.append(im); }
+    b.append(el("div","ptext",cur.t), bar);
     const area = el("div"); b.append(area);
     const tick = ()=>{
       const left = Math.max(0, (s.startAt||now()) + SURE*1000 - now());
