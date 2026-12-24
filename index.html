@@ -272,7 +272,13 @@ const el = (tag, cls, txt) => { const e=document.createElement(tag); if(cls) e.c
 const views = ["vSetup","vEditor","vLobby","vGame","vFinal","vPlayer"];
 const show = v => views.forEach(x => $(x).classList.toggle("hidden", x!==v));
 const arr = v => Array.isArray(v) ? v : Object.keys(v||{}).sort((a,b)=>a-b).map(k=>v[k]);
-const safeImg = u => (typeof u==="string" && /^https:\/\/\S+$/i.test(u.trim())) ? u.trim() : "";
+const safeImg = u => (typeof u==="string" && (/^https:\/\/\S+$/i.test(u.trim()) || /^data:image\/(png|jpeg|gif|webp|svg\+xml);base64,[A-Za-z0-9+\/=]+$/.test(u.trim()))) ? u.trim() : "";
+// seçilen resmi küçültüp dosyaya gömülebilir hale getirir
+function resimOku(file){ return new Promise((ok,no)=>{ const fr=new FileReader(); fr.onerror=no; fr.onload=()=>{
+  if(file.type==="image/svg+xml") return ok(fr.result);
+  const im=new Image(); im.onerror=no; im.onload=()=>{ const s=Math.min(1, 800/Math.max(im.width,im.height)); const c=document.createElement("canvas");
+    c.width=Math.round(im.width*s); c.height=Math.round(im.height*s); c.getContext("2d").drawImage(im,0,0,c.width,c.height); ok(c.toDataURL("image/jpeg",0.85)); };
+  im.src=fr.result; }; fr.readAsDataURL(file); }); }
 const slug = s => s.toLowerCase().replace(/[^a-z0-9ğüşöçıİ]/gi,"_");
 const shuffle = a => { a=a.slice(); for(let i=a.length-1;i>0;i--){const j=Math.floor(Math.random()*(i+1));[a[i],a[j]]=[a[j],a[i]];} return a; };
 const puanHesapla = sn => Math.max(MIN_PUAN, Math.round(MAKS_PUAN - SANIYE_KAYBI*Math.min(Math.max(sn,0),SURE)));
@@ -433,10 +439,17 @@ const Host = {
         r.append(rb, tag, oi); opts.append(r);
       });
       const ei = el("div","edimg");
-      const ii = el("input"); ii.placeholder = "Görsel bağlantısı (isteğe bağlı, https://...)"; ii.value = q.img||"";
-      const prev = el("img"); prev.alt=""; const showPrev=()=>{ const u=safeImg(ii.value); prev.classList.toggle("hidden",!u); if(u) prev.src=u; };
+      const ii = el("input");
+      const gomulu = ()=> (q.img||"").startsWith("data:");
+      const setInput = ()=>{ ii.value = gomulu() ? "" : (q.img||""); ii.placeholder = gomulu() ? "Soruya görsel eklendi ✓ (değiştirmek için bağlantı yapıştır veya yeni görsel yükle)" : "Görsel bağlantısı (isteğe bağlı, https://...)"; };
+      const prev = el("img"); prev.alt=""; const showPrev=()=>{ const u=safeImg(q.img); prev.classList.toggle("hidden",!u); if(u) prev.src=u; delBtn.classList.toggle("hidden",!u); };
       ii.oninput=()=>{ q.img = safeImg(ii.value); this.save(); showPrev(); };
-      ei.append(ii, prev); showPrev();
+      const fileIn = el("input"); fileIn.type="file"; fileIn.accept="image/*"; fileIn.hidden=true;
+      const upBtn = el("button","btn sec","Görsel yükle"); upBtn.type="button"; upBtn.style.cssText="padding:8px 12px;font-size:14px;white-space:nowrap"; upBtn.onclick=()=>fileIn.click();
+      const delBtn = el("button","x","✕"); delBtn.type="button"; delBtn.title="Görseli kaldır"; delBtn.onclick=()=>{ q.img=""; this.save(); setInput(); showPrev(); };
+      fileIn.onchange = async ()=>{ const f=fileIn.files[0]; fileIn.value=""; if(!f) return;
+        try{ q.img = await resimOku(f); this.save(); setInput(); showPrev(); }catch(e){ $("edErr").textContent = "Bu görsel okunamadı."; } };
+      ei.append(ii, upBtn, fileIn, prev, delBtn); setInput(); showPrev();
       card.append(opts, ei); list.append(card);
     });
   },
